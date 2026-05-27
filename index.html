@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>番茄钟 - Pomodoro Timer</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+    }
+
+    .container {
+      text-align: center;
+      background: rgba(255,255,255,0.05);
+      backdrop-filter: blur(20px);
+      border-radius: 32px;
+      padding: 48px 56px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+
+    .title {
+      color: #e94560;
+      font-size: 24px;
+      font-weight: 700;
+      margin-bottom: 8px;
+      letter-spacing: 2px;
+    }
+
+    .subtitle {
+      color: rgba(255,255,255,0.5);
+      font-size: 14px;
+      margin-bottom: 36px;
+    }
+
+    .timer-ring {
+      position: relative;
+      width: 260px;
+      height: 260px;
+      margin: 0 auto 36px;
+    }
+
+    .ring-bg {
+      fill: none;
+      stroke: rgba(255,255,255,0.08);
+      stroke-width: 8;
+    }
+
+    .ring-progress {
+      fill: none;
+      stroke: #e94560;
+      stroke-width: 8;
+      stroke-linecap: round;
+      transform: rotate(-90deg);
+      transform-origin: center;
+      transition: stroke-dashoffset 0.3s linear;
+    }
+
+    .time-display {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: 56px;
+      font-weight: 700;
+      color: #ffffff;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 2px;
+    }
+
+    .buttons {
+      display: flex;
+      gap: 16px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    button {
+      padding: 14px 32px;
+      border: none;
+      border-radius: 50px;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      letter-spacing: 1px;
+    }
+
+    .btn-start {
+      background: #e94560;
+      color: white;
+    }
+    .btn-start:hover { background: #d63851; transform: translateY(-2px); box-shadow: 0 6px 20px rgba(233,69,96,0.4); }
+
+    .btn-pause {
+      background: rgba(255,255,255,0.1);
+      color: white;
+      border: 1px solid rgba(255,255,255,0.2);
+    }
+    .btn-pause:hover { background: rgba(255,255,255,0.18); }
+
+    .btn-reset {
+      background: transparent;
+      color: rgba(255,255,255,0.6);
+      border: 1px solid rgba(255,255,255,0.15);
+    }
+    .btn-reset:hover { color: white; background: rgba(255,255,255,0.08); }
+
+    button:active { transform: scale(0.96); }
+
+    .status-text {
+      color: rgba(255,255,255,0.4);
+      font-size: 13px;
+      margin-top: 24px;
+      letter-spacing: 1px;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+    .running .status-text { animation: pulse 2s infinite; color: #e94560; }
+  </style>
+</head>
+<body>
+  <div class="container" id="app">
+    <div class="title">POMODORO</div>
+    <div class="subtitle">Focus Timer &middot; 25 Minutes</div>
+
+    <div class="timer-ring">
+      <svg width="260" height="260" viewBox="0 0 260 260">
+        <circle class="ring-bg" cx="130" cy="130" r="120"/>
+        <circle class="ring-progress" id="progressRing" cx="130" cy="130" r="120"
+          stroke-dasharray="753.98" stroke-dashoffset="0"/>
+      </svg>
+      <div class="time-display" id="timeDisplay">25:00</div>
+    </div>
+
+    <div class="buttons">
+      <button class="btn-start" id="btnStart" onclick="start()">开始</button>
+      <button class="btn-pause" id="btnPause" onclick="pause()">暂停</button>
+      <button class="btn-reset" onclick="reset()">重置</button>
+    </div>
+    <div class="status-text" id="statusText">准备专注</div>
+  </div>
+
+  <script>
+    const TOTAL_SECONDS = 25 * 60;
+    const RING_CIRCUMFERENCE = 2 * Math.PI * 120; // ~753.98
+
+    let remaining = TOTAL_SECONDS;
+    let timerId = null;
+    let running = false;
+
+    const progressRing = document.getElementById('progressRing');
+    const timeDisplay = document.getElementById('timeDisplay');
+    const statusText = document.getElementById('statusText');
+    const app = document.getElementById('app');
+
+    function formatTime(s) {
+      const m = Math.floor(s / 60);
+      const sec = s % 60;
+      return String(m).padStart(2, '0') + ':' + String(sec).padStart(2, '0');
+    }
+
+    function updateDisplay() {
+      timeDisplay.textContent = formatTime(remaining);
+      const progress = remaining / TOTAL_SECONDS;
+      const offset = RING_CIRCUMFERENCE * (1 - progress);
+      progressRing.style.strokeDashoffset = offset;
+    }
+
+    function start() {
+      if (running) return;
+      running = true;
+      app.classList.add('running');
+      statusText.textContent = '专注中...';
+      timerId = setInterval(function() {
+        if (remaining <= 0) {
+          finish();
+          return;
+        }
+        remaining--;
+        updateDisplay();
+      }, 1000);
+    }
+
+    function pause() {
+      if (!running) return;
+      running = false;
+      app.classList.remove('running');
+      statusText.textContent = '已暂停';
+      clearInterval(timerId);
+      timerId = null;
+    }
+
+    function reset() {
+      pause();
+      remaining = TOTAL_SECONDS;
+      updateDisplay();
+      app.classList.remove('running');
+      statusText.textContent = '准备专注';
+    }
+
+    function finish() {
+      pause();
+      remaining = 0;
+      updateDisplay();
+      app.classList.remove('running');
+      statusText.textContent = '时间到！休息一下吧';
+      try { new Audio('data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQoGAACAf39/f4B/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/gH9/f3+Af39/f3+Af39/g==').play(); } catch(e) {}
+    }
+
+    updateDisplay();
+  </script>
+</body>
+</html>
